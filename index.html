@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ИИ-Ассистент</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #17212b);
+      --secondary-bg: var(--tg-theme-secondary-bg-color, #0e1621);
+      --text: var(--tg-theme-text-color, #f5f5f5);
+      --hint: var(--tg-theme-hint-color, #7f91a4);
+      --btn: var(--tg-theme-button-color, #2b5278);
+      --btn-text: var(--tg-theme-button-text-color, #ffffff);
+      --bot-bubble: #182533;
+      --user-bubble: #2b5278;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--secondary-bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      background: var(--bg);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+    }
+
+    header h1 {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: none;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .icon-btn:active { opacity: 0.7; }
+
+    #chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      scroll-behavior: smooth;
+    }
+
+    .msg {
+      max-width: 85%;
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 15px;
+      line-height: 1.45;
+      word-wrap: break-word;
+      white-space: pre-wrap;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      background: var(--user-bubble);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg.bot {
+      align-self: flex-start;
+      background: var(--bot-bubble);
+      color: var(--text);
+      border-bottom-left-radius: 4px;
+    }
+
+    .msg.status {
+      align-self: center;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--hint);
+      font-size: 13px;
+      padding: 6px 12px;
+    }
+
+    .msg img, .msg video {
+      max-width: 100%;
+      border-radius: 10px;
+      margin-top: 6px;
+      display: block;
+    }
+
+    .msg code {
+      background: rgba(0, 0, 0, 0.35);
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 13px;
+    }
+
+    .msg pre {
+      background: rgba(0, 0, 0, 0.45);
+      padding: 10px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 6px 0;
+    }
+
+    .msg pre code { background: none; padding: 0; }
+
+    .download-link {
+      display: inline-block;
+      margin-top: 8px;
+      color: #6ab2f2;
+      font-size: 13px;
+      text-decoration: none;
+    }
+
+    .input-bar {
+      background: var(--bg);
+      padding: 10px 12px;
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+    }
+
+    textarea {
+      flex: 1;
+      background: var(--secondary-bg);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 15px;
+      font-family: inherit;
+      resize: none;
+      max-height: 120px;
+      outline: none;
+    }
+
+    #sendBtn {
+      background: var(--btn);
+      color: var(--btn-text);
+      border: none;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      height: 42px;
+    }
+
+    #sendBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Модалка настроек API-ключа */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--bg);
+      padding: 20px;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 380px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal h2 { font-size: 17px; }
+    .modal p { font-size: 13px; color: var(--hint); line-height: 1.4; }
+
+    .modal input {
+      background: var(--secondary-bg);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .modal-buttons {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .modal-buttons button {
+      border: none;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .btn-save { background: var(--btn); color: var(--btn-text); font-weight: 600; }
+    .btn-cancel { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ИИ-Ассистент</h1>
+    <div class="header-actions">
+      <button class="icon-btn" id="clearBtn" title="Очистить чат">🗑️</button>
+      <button class="icon-btn" id="settingsBtn" title="API ключ">⚙️</button>
+    </div>
+  </header>
+
+  <main id="chat"></main>
+
+  <div class="input-bar">
+    <textarea id="input" rows="1" placeholder="Напишите ваш запрос..."></textarea>
+    <button id="sendBtn">➤</button>
+  </div>
+
+  <div class="modal-backdrop" id="modal">
+    <div class="modal">
+      <h2>Настройка Gemini API</h2>
+      <p>Вставьте ключ от Google AI Studio. Он сохранится локально на вашем устройстве и не попадёт в публичный код.</p>
+      <input type="password" id="apiKeyInput" placeholder="AIzaSy..." />
+      <div class="modal-buttons">
+        <button class="btn-cancel" id="cancelKeyBtn">Отмена</button>
+        <button class="btn-save" id="saveKeyBtn">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Инициализация Telegram Mini App
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const GREETING = "привет, я могу генерировать фото, решать задачи, и отвечать на ваши вопросы. Напишите ваш запрос";
+    const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
+    const SYSTEM_PROMPT =
+      "Ты умный и дружелюбный ИИ-ассистент в Telegram. Отвечай на русском языке, решай задачи и поддерживай диалог. " +
+      "Если пользователь просит нарисовать/сгенерировать фото — обязательно вызывай create_photo. " +
+      "Если просит сделать/сгенерировать видео — обязательно вызывай create_video. Промпт для них переводи и улучшай на английском.";
+
+    const TOOLS = [{
+      functionDeclarations: [
+        {
+          name: "create_photo",
+          description: "Вызывай, когда пользователь просит нарисовать или сгенерировать фото/картинку.",
+          parameters: {
+            type: "OBJECT",
+            properties: { prompt: { type: "STRING", description: "Подробный промпт на английском" } },
+            required: ["prompt"]
+          }
+        },
+        {
+          name: "create_video",
+          description: "Вызывай, когда пользователь просит сделать или сгенерировать видео.",
+          parameters: {
+            type: "OBJECT",
+            properties: { prompt: { type: "STRING", description: "Подробный промпт сцены на английском" } },
+            required: ["prompt"]
+          }
+        }
+      ]
+    }];
+
+    const chatEl = document.getElementById("chat");
+    const inputEl = document.getElementById("input");
+    const sendBtn = document.getElementById("sendBtn");
+    const modal = document.getElementById("modal");
+    const apiKeyInput = document.getElementById("apiKeyInput");
+
+    let apiKey = localStorage.getItem("tg_ai_api_key") || "";
+    let history = JSON.parse(localStorage.getItem("tg_ai_history") || "[]");
+    let uiLog = JSON.parse(localStorage.getItem("tg_ai_uilog") || "[]");
+    let isBusy = false;
+
+    function saveState() {
+      try {
+        localStorage.setItem("tg_ai_history", JSON.stringify(history.slice(-30)));
+        localStorage.setItem("tg_ai_uilog", JSON.stringify(uiLog.slice(-40)));
+      } catch (e) {
+        // Если память переполнена, храним только последние 10 сообщений
+        localStorage.setItem("tg_ai_history", JSON.stringify(history.slice(-10)));
+        localStorage.setItem("tg_ai_uilog", JSON.stringify(uiLog.slice(-10)));
+      }
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    function formatText(text) {
+      let safe = escapeHtml(text);
+      safe = safe.replace(/```([\s\S]*?)```/g, "<pre><code>$1</code></pre>");
+      safe = safe.replace(/`([^`]+)`/g, "<code>$1</code>");
+      safe = safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      return safe;
+    }
+
+    function appendMessage(role, content, type = "text", save = true) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+
+      if (type === "text") {
+        div.innerHTML = formatText(content);
+      } else if (type === "image") {
+        div.innerHTML = `<div>Готово!</div><img src="${content}" alt="AI Image" /><a class="download-link" href="${content}" download="ai_photo.jpg">⬇ Скачать фото</a>`;
+      } else if (type === "video") {
+        div.innerHTML = `<div>Ваше видео готово!</div><video src="${content}" controls playsinline></video><a class="download-link" href="${content}" download="ai_video.mp4">⬇ Скачать видео</a>`;
+      }
+
+      chatEl.appendChild(div);
+      chatEl.scrollTop = chatEl.scrollHeight;
+
+      if (save && role !== "status") {
+        // Видео в blob-ссылке после перезагрузки не сохраняется, сохраняем пометку
+        const storedContent = type === "video" ? "🎬 [Видео было сгенерировано в прошлой сессии]" : content;
+        const storedType = type === "video" ? "text" : type;
+        uiLog.push({ role, content: storedContent, type: storedType });
+        saveState();
+      }
+      return div;
+    }
+
+    function renderInitial() {
+      chatEl.innerHTML = "";
+      if (uiLog.length === 0) {
+        appendMessage("bot", GREETING, "text", true);
+      } else {
+        uiLog.forEach(m => appendMessage(m.role, m.content, m.type, false));
+      }
+      if (!apiKey) {
+        modal.classList.add("open");
+      }
+    }
+
+    async function postJson(url, body) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async function askGemini() {
+      const url = `${GEMINI_BASE}/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+      return postJson(url, {
+        system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        contents: history,
+        tools: TOOLS
+      });
+    }
+
+    async function generatePhoto(prompt) {
+      const url = `${GEMINI_BASE}/models/imagen-3.0-generate-002:predict?key=${apiKey}`;
+      const res = await postJson(url, {
+        instances: [{ prompt }],
+        parameters: { sampleCount: 1 }
+      });
+      const b64 = res.predictions?.[0]?.bytesBase64Encoded;
+      if (!b64) throw new Error("Не удалось получить изображение.");
+      return `data:image/jpeg;base64,${b64}`;
+    }
+
+    async function generateVideo(prompt) {
+      const url = `${GEMINI_BASE}/models/veo-2.0-generate-001:predictLongRunning?key=${apiKey}`;
+      let op = await postJson(url, { instances: [{ prompt }] });
+      const opName = op.name;
+
+      while (!op.done) {
+        await new Promise(r => setTimeout(r, 10000));
+        const pollRes = await fetch(`${GEMINI_BASE}/${opName}?key=${apiKey}`);
+        op = await pollRes.json();
+        if (op.error) throw new Error(op.error.message);
+      }
+
+      const uri = op.response?.generateVideoResponse?.generatedSamples?.[0]?.video?.uri;
+      if (!uri) throw new Error("Не удалось получить ссылку на видео.");
+      const sep = uri.includes("?") ? "&" : "?";
+      const vidRes = await fetch(`${uri}${sep}key=${apiKey}`);
+      const blob = await vidRes.blob();
+      return URL.createObjectURL(blob);
+    }
+
+    async function sendMessage() {
+      const text = inputEl.value.trim();
+      if (!text || isBusy) return;
+
+      if (!apiKey) {
+        modal.classList.add("open");
+        return;
+      }
+
+      isBusy = true;
+      sendBtn.disabled = true;
+      inputEl.value = "";
+      inputEl.style.height = "auto";
+
+      appendMessage("user", text);
+      history.push({ role: "user", parts: [{ text }] });
+      saveState();
+
+      const thinkingEl = appendMessage("status", "Думаю...", "text", false);
+
+      try {
+        const res = await askGemini();
+        thinkingEl.remove();
+
+        const candidate = res.candidates?.[0]?.content;
+        if (!candidate) throw new Error("Пустой ответ от модели.");
+        history.push(candidate);
+
+        for (const part of candidate.parts || []) {
+          if (part.functionCall) {
+            const { name, args } = part.functionCall;
+            const prompt = args?.prompt || text;
+
+            if (name === "create_photo") {
+              const st = appendMessage("status", "🎨 Генерирую фото...", "text", false);
+              try {
+                const imgUrl = await generatePhoto(prompt);
+                st.remove();
+                appendMessage("bot", imgUrl, "image");
+                history.push({ role: "user", parts: [{ functionResponse: { name, response: { status: "ok" } } }] });
+              } catch (err) {
+                st.remove();
+                appendMessage("bot", `Ошибка генерации фото: ${err.message}`);
+                history.push({ role: "user", parts: [{ functionResponse: { name, response: { error: err.message } } }] });
+              }
+            } else if (name === "create_video") {
+              const st = appendMessage("status", "🎬 Генерирую видео (1–3 минуты)...", "text", false);
+              try {
+                const vidUrl = await generateVideo(prompt);
+                st.remove();
+                appendMessage("bot", vidUrl, "video");
+                history.push({ role: "user", parts: [{ functionResponse: { name, response: { status: "ok" } } }] });
+              } catch (err) {
+                st.remove();
+                appendMessage("bot", `Ошибка генерации видео: ${err.message}`);
+                history.push({ role: "user", parts: [{ functionResponse: { name, response: { error: err.message } } }] });
+              }
+            }
+          } else if (part.text) {
+            appendMessage("bot", part.text);
+          }
+        }
+        saveState();
+      } catch (err) {
+        thinkingEl.remove();
+        appendMessage("bot", `Ошибка: ${err.message}`);
+      } finally {
+        isBusy = false;
+        sendBtn.disabled = false;
+        inputEl.focus();
+      }
+    }
+
+    // События интерфейса
+    sendBtn.addEventListener("click", sendMessage);
+    inputEl.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+    inputEl.addEventListener("input", () => {
+      inputEl.style.height = "auto";
+      inputEl.style.height = Math.min(inputEl.scrollHeight, 120) + "px";
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      history = [];
+      uiLog = [];
+      saveState();
+      renderInitial();
+    });
+
+    document.getElementById("settingsBtn").addEventListener("click", () => {
+      apiKeyInput.value = apiKey;
+      modal.classList.add("open");
+    });
+
+    document.getElementById("cancelKeyBtn").addEventListener("click", () => {
+      modal.classList.remove("open");
+    });
+
+    document.getElementById("saveKeyBtn").addEventListener("click", () => {
+      const val = apiKeyInput.value.trim();
+      if (val) {
+        apiKey = val;
+        localStorage.setItem("tg_ai_api_key", apiKey);
+        modal.classList.remove("open");
+      }
+    });
+
+    renderInitial();
+  </script>
+</body>
+</html>
